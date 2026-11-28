@@ -1,6 +1,6 @@
 /**
- * LOGIN.JS - Staff Attendance Login & Change Password Logic
- * Secure Authentication, Auto Check-in on Login, Change Password via localStorage
+ * LOGIN.JS - Staff Attendance Login & Change Password Logic (Firebase)
+ * Secure Authentication, Auto Check-in on Login, Change Password via Firebase
  */
 
 // --- AUDIO FEEDBACK ---
@@ -64,7 +64,7 @@ function showToast(title, message, type = 'success') {
 
   let icon = '⚡';
   if (type === 'success') {
-    icon = '✓';
+    icon = '✔';
     cyberAudio.playSuccess();
   } else if (type === 'warning') {
     icon = '⚠';
@@ -92,31 +92,30 @@ function showToast(title, message, type = 'success') {
   }, 4000);
 }
 
-// --- LOCALSTORAGE DATA ACCESSORS ---
-function getUsers() {
-  try {
-    return JSON.parse(localStorage.getItem('users')) || [];
-  } catch (e) {
-    return [];
-  }
+// --- FIREBASE DATA ACCESSORS ---
+
+function getUserByUsername(username) {
+  return db.ref('users').orderByChild('username').equalTo(username).once('value')
+    .then(snap => {
+      const val = snap.val();
+      if (!val) return null;
+      const key = Object.keys(val)[0];
+      return { ...val[key], _key: key };
+    });
 }
 
-function saveUsers(users) {
-  localStorage.setItem('users', JSON.stringify(users));
+function saveAttendanceRecord(record) {
+  return db.ref('attendances').push(record);
 }
 
-function getAttendances() {
-  try {
-    return JSON.parse(localStorage.getItem('attendances')) || [];
-  } catch (e) {
-    return [];
-  }
+function updateUserPassword(key, newPassword) {
+  return db.ref('users/' + key).update({
+    password: newPassword,
+    hasChangedPassword: true
+  });
 }
 
-function saveAttendances(data) {
-  localStorage.setItem('attendances', JSON.stringify(data));
-}
-
+// --- HELPERS ---
 function getTodayDateStr() {
   const now = new Date();
   const d = String(now.getDate()).padStart(2, '0');
@@ -140,18 +139,23 @@ function checkStaffSession() {
   const dashBox = document.getElementById('staff-dashboard-box');
 
   if (loggedUsername) {
-    const users = getUsers();
-    const user = users.find(u => (u.username || u.studentId || '').toLowerCase() === loggedUsername.toLowerCase());
-
-    if (user) {
-      if (loginBox) loginBox.style.display = 'none';
-      if (dashBox) dashBox.style.display = 'block';
-      loadStaffDashboard(user);
-      return;
-    }
+    // Verify user still exists in Firebase
+    getUserByUsername(loggedUsername).then(user => {
+      if (user) {
+        if (loginBox) loginBox.style.display = 'none';
+        if (dashBox) dashBox.style.display = 'block';
+        loadStaffDashboard(user);
+      } else {
+        // User no longer exists
+        sessionStorage.removeItem('staff_logged_in_user');
+        if (loginBox) loginBox.style.display = 'block';
+        if (dashBox) dashBox.style.display = 'none';
+      }
+    });
+    return;
   }
 
-  // If not logged in
+  // Not logged in
   if (loginBox) loginBox.style.display = 'block';
   if (dashBox) dashBox.style.display = 'none';
 
@@ -166,119 +170,119 @@ function checkStaffSession() {
 
 // --- LOAD STAFF DASHBOARD ---
 function loadStaffDashboard(user) {
-  const username = user.username || user.studentId || user.fullName;
-  const nameEl = document.getElementById('staff-display-name');
-  const statusText = document.getElementById('attendance-status-text');
-  const timeText = document.getElementById('attendance-time-text');
-  const changePassCard = document.getElementById('change-password-card');
+  const username = user.username || '';
 
-  if (nameEl) nameEl.textContent = username;
+  // Set greeting
+  const greetEl = document.getElementById('staff-username-display');
+  if (greetEl) greetEl.textContent = username.toUpperCase();
 
-  // Form đổi mật khẩu luôn được ẩn khi đăng nhập
-  if (changePassCard) {
-    changePassCard.style.display = 'none';
-  }
+  // Load attendance history for this user from Firebase
+  db.ref('attendances').orderByChild('username').equalTo(username).once('value')
+    .then(snap => {
+      const val = snap.val();
+      let records = [];
+      if (val) {
+        records = Object.values(val);
+        records.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      }
 
-  const attendances = getAttendances();
-  const todayStr = getTodayDateStr();
+      const historyEl = document.getElementById('staff-attendance-history');
+      if (historyEl) {
+        if (records.length === 0) {
+          historyEl.innerHTML = '<p style="color: var(--text-muted); font-style: italic; font-size: 0.85rem;">Chưa có lượt điểm danh nào.</p>';
+        } else {
+          historyEl.innerHTML = records.map(r => `
+            <div style="display: flex; justify-content: space-between; padding: 0.4rem 0;
+                        border-bottom: 1px solid rgba(0,217,255,0.1); font-size: 0.82rem;">
+              <span style="color: var(--text-muted);">${r.dateStr || ''}</span>
+              <span style="color: var(--blue-primary); font-weight: 700; font-family: 'Orbitron', sans-serif;">${r.timeStr || ''}</span>
+              <span class="badge-tag">ĐÃ ĐIỂM DANH</span>
+            </div>
+          `).join('');
+        }
+      }
 
-  // Tìm bản ghi điểm danh hôm nay
-  const todayRecord = attendances.find(att => {
-    const attName = (att.username || att.studentId || att.fullName || '').toLowerCase();
-    return att.dateStr === todayStr && attName === username.toLowerCase();
-  });
-
-  if (todayRecord) {
-    if (statusText) {
-      statusText.textContent = '✓ ĐÃ ĐIỂM DANH THÀNH CÔNG HÔM NAY';
-      statusText.style.color = '#05ffa1';
-    }
-    if (timeText) {
-      timeText.textContent = `Giờ vào: ${todayRecord.timeStr} (Ngày ${todayRecord.dateStr})`;
-    }
-  } else {
-    if (statusText) {
-      statusText.textContent = '✓ ĐÃ XÁC THỰC THÀNH CÔNG';
-      statusText.style.color = 'var(--cyan-accent)';
-    }
-    if (timeText) {
-      timeText.textContent = `Sẵn sàng điểm danh cho ngày ${todayStr}`;
-    }
-  }
+      // Show/hide change password card (ẩn mặc định)
+      const changePassCard = document.getElementById('change-password-card');
+      if (changePassCard) changePassCard.style.display = 'none';
+    });
 }
 
-// --- HANDLE LOGIN & AUTO ATTENDANCE ---
+// --- HANDLE STAFF LOGIN ---
 function handleStaffLogin(event) {
   event.preventDefault();
 
-  const userInput = document.getElementById('staff-username');
-  const passInput = document.getElementById('staff-password');
+  const usernameInput = document.getElementById('staff-username');
+  const passwordInput = document.getElementById('staff-password');
 
-  const username = userInput.value.trim();
-  const password = passInput.value.trim();
+  if (!usernameInput || !passwordInput) return;
+
+  const username = usernameInput.value.trim();
+  const password = passwordInput.value.trim();
 
   if (!username || !password) {
-    showToast('THIẾU THÔNG TIN', 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu!', 'warning');
+    showToast('THIẾU THÔNG TIN', 'Vui lòng nhập đầy đủ tài khoản và mật khẩu!', 'warning');
     return;
   }
 
-  const users = getUsers();
-  const matchedUser = users.find(u => {
-    const uName = (u.username || u.studentId || '').trim().toLowerCase();
-    return uName === username.toLowerCase() && String(u.password).trim() === password;
-  });
-
-  if (!matchedUser) {
-    showToast('ĐĂNG NHẬP THẤT BẠI', 'Tên đăng nhập hoặc mật khẩu không chính xác!', 'error');
-    passInput.value = '';
-    passInput.focus();
-    return;
+  // Hiện loading
+  const submitBtn = event.target.querySelector('button[type="submit"]');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'ĐANG XÁC THỰC...';
   }
 
-  const finalUsername = matchedUser.username || matchedUser.studentId;
-  sessionStorage.setItem('staff_logged_in_user', finalUsername);
-  localStorage.setItem('last_staff_username', finalUsername);
+  getUserByUsername(username)
+    .then(user => {
+      if (!user) {
+        showToast('TÀI KHOẢN KHÔNG TỒN TẠI', 'Tài khoản này chưa được đăng ký trong hệ thống!', 'error');
+        passwordInput.value = '';
+        passwordInput.focus();
+        return;
+      }
 
-  // TỰ ĐỘNG ĐIỂM DANH KHI ĐĂNG NHẬP
-  const attendances = getAttendances();
-  const todayStr = getTodayDateStr();
-  const timeStr = getCurrentTimeStr();
+      if (String(user.password).trim() !== password) {
+        showToast('MẬT KHẨU SAI', 'Mật khẩu không đúng! Vui lòng thử lại.', 'error');
+        passwordInput.value = '';
+        passwordInput.focus();
+        return;
+      }
 
-  const isAlreadyAttended = attendances.some(att => {
-    const attName = (att.username || att.studentId || att.fullName || '').toLowerCase();
-    return att.dateStr === todayStr && attName === finalUsername.toLowerCase();
-  });
+      // Đăng nhập thành công → lưu session
+      sessionStorage.setItem('staff_logged_in_user', username);
+      localStorage.setItem('last_staff_username', username);
 
-  if (!isAlreadyAttended) {
-    const newRecord = {
-      id: Date.now() + Math.random().toString(36).substr(2, 4),
-      username: finalUsername,
-      studentId: finalUsername,
-      fullName: finalUsername,
-      timestamp: Date.now(),
-      timeStr: timeStr,
-      dateStr: todayStr
-    };
-    attendances.unshift(newRecord);
-    saveAttendances(attendances);
+      // Ghi điểm danh lên Firebase
+      const now = new Date();
+      const record = {
+        username: username,
+        dateStr: getTodayDateStr(),
+        timeStr: getCurrentTimeStr(),
+        timestamp: now.getTime()
+      };
 
-    showToast(
-      'ĐIỂM DANH THÀNH CÔNG',
-      `Xin chào ${finalUsername}! Đã ghi nhận điểm danh lúc ${timeStr}`,
-      'success'
-    );
-  } else {
-    showToast(
-      'ĐĂNG NHẬP THÀNH CÔNG',
-      `Xin chào ${finalUsername}! Bạn đã điểm danh hôm nay rồi.`,
-      'success'
-    );
-  }
-
-  userInput.value = '';
-  passInput.value = '';
-
-  checkStaffSession();
+      saveAttendanceRecord(record)
+        .then(() => {
+          showToast('ĐIỂM DANH THÀNH CÔNG', `Chào mừng ${username.toUpperCase()}! Đã ghi nhận điểm danh lúc ${record.timeStr}`, 'success');
+          passwordInput.value = '';
+          checkStaffSession();
+        })
+        .catch(err => {
+          // Vẫn cho vào dashboard dù lưu điểm danh lỗi
+          showToast('ĐĂNG NHẬP THÀNH CÔNG', `Chào ${username.toUpperCase()}! (Lưu điểm danh thất bại: ${err.message})`, 'warning');
+          passwordInput.value = '';
+          checkStaffSession();
+        });
+    })
+    .catch(err => {
+      showToast('LỖI KẾT NỐI', 'Không thể kết nối Firebase: ' + err.message, 'error');
+    })
+    .finally(() => {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'ĐĂNG NHẬP & ĐIỂM DANH';
+      }
+    });
 }
 
 // --- HANDLE CHANGE PASSWORD ---
@@ -287,8 +291,7 @@ function handleChangePassword(event) {
 
   const loggedUsername = sessionStorage.getItem('staff_logged_in_user');
   if (!loggedUsername) {
-    showToast('PHIÊN HẾT HẠN', 'Vui lòng đăng nhập lại để thực hiện đổi mật khẩu!', 'error');
-    checkStaffSession();
+    showToast('LỖI', 'Bạn chưa đăng nhập!', 'error');
     return;
   }
 
@@ -305,25 +308,6 @@ function handleChangePassword(event) {
     return;
   }
 
-  const users = getUsers();
-  const userIndex = users.findIndex(u => (u.username || u.studentId || '').toLowerCase() === loggedUsername.toLowerCase());
-
-  if (userIndex === -1) {
-    showToast('LỖI', 'Không tìm thấy tài khoản người dùng!', 'error');
-    return;
-  }
-
-  const currentUser = users[userIndex];
-
-  // Kiểm tra mật khẩu hiện tại
-  if (String(currentUser.password).trim() !== currPass) {
-    showToast('MẬT KHẨU SAI', 'Mật khẩu hiện tại không đúng!', 'error');
-    currInput.value = '';
-    currInput.focus();
-    return;
-  }
-
-  // Kiểm tra mật khẩu mới và xác nhận
   if (newPass !== confirmPass) {
     showToast('KHÔNG TRÙNG KHỚP', 'Mật khẩu mới và xác nhận mật khẩu không khớp nhau!', 'error');
     confirmInput.focus();
@@ -336,24 +320,35 @@ function handleChangePassword(event) {
     return;
   }
 
-  // Cập nhật mật khẩu mới vào localStorage
-  users[userIndex].password = newPass;
-  users[userIndex].hasChangedPassword = true;
-  saveUsers(users);
-  localStorage.setItem('last_staff_username', loggedUsername);
+  getUserByUsername(loggedUsername).then(user => {
+    if (!user) {
+      showToast('LỖI', 'Không tìm thấy tài khoản người dùng!', 'error');
+      return;
+    }
 
-  // ẨN NGAY FORM ĐỔI MẬT KHẨU SAU KHI ĐỔI XONG
-  const changePassCard = document.getElementById('change-password-card');
-  if (changePassCard) {
-    changePassCard.style.display = 'none';
-  }
+    if (String(user.password).trim() !== currPass) {
+      showToast('MẬT KHẨU SAI', 'Mật khẩu hiện tại không đúng!', 'error');
+      currInput.value = '';
+      currInput.focus();
+      return;
+    }
 
-  showToast('ĐỔI MẬT KHẨU THÀNH CÔNG', 'Mật khẩu mới đã được lưu! Từ lần sau bạn chỉ cần nhập mật khẩu mới này là đăng nhập được.', 'success');
+    updateUserPassword(user._key, newPass)
+      .then(() => {
+        // Ẩn form đổi mật khẩu sau khi đổi xong
+        const changePassCard = document.getElementById('change-password-card');
+        if (changePassCard) changePassCard.style.display = 'none';
 
-  // Reset form inputs
-  currInput.value = '';
-  newInput.value = '';
-  confirmInput.value = '';
+        showToast('ĐỔI MẬT KHẨU THÀNH CÔNG', 'Mật khẩu mới đã được lưu! Từ lần sau bạn chỉ cần nhập mật khẩu mới này là đăng nhập được.', 'success');
+
+        currInput.value = '';
+        newInput.value = '';
+        confirmInput.value = '';
+      })
+      .catch(err => {
+        showToast('LỖI', 'Không thể cập nhật mật khẩu: ' + err.message, 'error');
+      });
+  });
 }
 
 // --- TOGGLE ĐỔI MẬT KHẨU ---
@@ -389,22 +384,8 @@ function handleStaffLogout() {
   }
 }
 
-// --- SAMPLE SEED USERS IF EMPTY ---
-function seedSampleUsersIfEmpty() {
-  const users = getUsers();
-  if (users.length === 0) {
-    const sampleUsers = [
-      { id: '1', username: 'sinhvien01', password: '123', studentId: 'sinhvien01', fullName: 'sinhvien01', createdAt: '2026-11-20' },
-      { id: '2', username: 'sinhvien02', password: '123', studentId: 'sinhvien02', fullName: 'sinhvien02', createdAt: '2026-11-20' },
-      { id: '3', username: 'sinhvien03', password: '123', studentId: 'sinhvien03', fullName: 'sinhvien03', createdAt: '2026-11-21' }
-    ];
-    saveUsers(sampleUsers);
-  }
-}
-
 // --- INIT ---
 document.addEventListener('DOMContentLoaded', () => {
-  seedSampleUsersIfEmpty();
   setupChangePassToggle();
 
   const loginForm = document.getElementById('staff-login-form');
