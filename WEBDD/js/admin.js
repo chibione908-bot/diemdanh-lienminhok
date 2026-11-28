@@ -4,8 +4,8 @@
  * Attendance Log Tracking, CSV Export, Data Reset via localStorage
  */
 
-const ADMIN_USER = 'admin';
-const ADMIN_PASS = 'admin123';
+const ADMIN_USER = 'rich';
+const ADMIN_PASS = 'rich251202';
 
 // --- AUDIO FEEDBACK ---
 class CyberSound {
