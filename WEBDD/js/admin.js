@@ -5,7 +5,7 @@
  */
 
 const ADMIN_USER = 'admin';
-const ADMIN_PASS = 'admin123';
+const ADMIN_PASS = 'nhi251202';
 
 // --- AUDIO FEEDBACK ---
 class CyberSound {
