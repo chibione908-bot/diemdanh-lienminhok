@@ -78,14 +78,20 @@ function getCurrentTimeStr() {
   return `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
 }
 
-// --- FIREBASE ---
+// --- FIREBASE ACCESSORS ---
 function getUserByUsername(username) {
-  return db.ref('users').orderByChild('username').equalTo(username).once('value')
+  return db.ref('users').once('value')
     .then(snap => {
       const val = snap.val();
       if (!val) return null;
-      const key = Object.keys(val)[0];
-      return { ...val[key], _key: key };
+      const cleanUser = (username || '').trim().toLowerCase();
+      for (const key in val) {
+        const u = val[key];
+        if ((u.username || '').trim().toLowerCase() === cleanUser) {
+          return { ...u, _key: key };
+        }
+      }
+      return null;
     });
 }
 
@@ -94,6 +100,7 @@ function saveAttendanceRecord(record) {
 }
 
 // --- ĐỒNG HỒ ---
+let clockInterval = null;
 function startClock() {
   const clockEl = document.getElementById('realtime-clock');
   const dateEl = document.getElementById('realtime-date');
@@ -111,7 +118,7 @@ function startClock() {
     if (dateEl) dateEl.innerHTML = `<strong>${date}</strong> / <strong>${month}</strong> / <strong>${year}</strong>`;
   }
   update();
-  setInterval(update, 1000);
+  if (!clockInterval) clockInterval = setInterval(update, 1000);
 }
 
 // --- HIỆN MÀN HÌNH ĐỒNG HỒ ---
@@ -127,8 +134,12 @@ function showClockScreen(username, timeStr) {
 
   // Thông tin điểm danh
   const infoEl = document.getElementById('attendance-info');
-  if (infoEl && timeStr) {
-    infoEl.innerHTML = `✔ Đã điểm danh lúc <strong style="color:var(--cyan-accent)">${timeStr}</strong> — ${getTodayDateStr()}`;
+  if (infoEl) {
+    if (timeStr) {
+      infoEl.innerHTML = `✔ Đã điểm danh lúc <strong style="color:var(--cyan-accent)">${timeStr}</strong> — ${getTodayDateStr()}`;
+    } else {
+      infoEl.innerHTML = `Đã kết nối hệ thống — ${getTodayDateStr()}`;
+    }
   }
 
   startClock();
@@ -150,31 +161,49 @@ function handleStaffLogin(event) {
     return;
   }
 
+  // Hỗ trợ Admin đăng nhập trực tiếp
+  if (username.toLowerCase() === 'admin' && password === 'nhi251202') {
+    sessionStorage.setItem('staff_logged_in_user', 'admin');
+    localStorage.setItem('last_staff_username', 'admin');
+    const timeStr = getCurrentTimeStr();
+    const record = {
+      username: 'admin',
+      dateStr: getTodayDateStr(),
+      timeStr: timeStr,
+      timestamp: Date.now()
+    };
+    saveAttendanceRecord(record).catch(() => {});
+    showToast('ĐĂNG NHẬP THÀNH CÔNG', `Chào Quản trị viên! Đã ghi nhận lúc ${timeStr}`, 'success');
+    showClockScreen('ADMIN', timeStr);
+    return;
+  }
+
   if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'ĐANG XÁC THỰC...'; }
 
   getUserByUsername(username)
     .then(user => {
       if (!user) {
-        showToast('TÀI KHOẢN KHÔNG TỒN TẠI', 'Tài khoản này chưa được đăng ký trong hệ thống!', 'error');
+        showToast('TÀI KHOẢN KHÔNG TỒN TẠI', 'Tài khoản "' + username + '" chưa được tạo! Hãy dùng trang Admin để tạo tài khoản trước.', 'error');
         passwordInput.value = ''; passwordInput.focus();
         return;
       }
 
       if (String(user.password).trim() !== password) {
-        showToast('MẬT KHẨU SAI', 'Mật khẩu không đúng! Vui lòng thử lại.', 'error');
+        showToast('MẬT KHẨU SAI', 'Mật khẩu không đúng! Vui lòng kiểm tra lại.', 'error');
         passwordInput.value = ''; passwordInput.focus();
         return;
       }
 
       // Đăng nhập thành công
-      sessionStorage.setItem('staff_logged_in_user', username);
-      localStorage.setItem('last_staff_username', username);
+      const displayName = user.username || username;
+      sessionStorage.setItem('staff_logged_in_user', displayName);
+      localStorage.setItem('last_staff_username', displayName);
 
       const timeStr = getCurrentTimeStr();
 
       // Ghi điểm danh lên Firebase
       const record = {
-        username: username,
+        username: displayName,
         dateStr: getTodayDateStr(),
         timeStr: timeStr,
         timestamp: Date.now()
@@ -182,15 +211,19 @@ function handleStaffLogin(event) {
 
       saveAttendanceRecord(record)
         .then(() => {
-          showToast('ĐIỂM DANH THÀNH CÔNG', `Chào ${username.toUpperCase()}! Đã ghi nhận lúc ${timeStr}`, 'success');
-          showClockScreen(username, timeStr);
+          showToast('ĐIỂM DANH THÀNH CÔNG', `Chào ${displayName.toUpperCase()}! Đã ghi nhận lúc ${timeStr}`, 'success');
+          showClockScreen(displayName, timeStr);
         })
         .catch(err => {
-          showToast('ĐĂNG NHẬP THÀNH CÔNG', `Chào ${username.toUpperCase()}! (Lưu điểm danh lỗi: ${err.message})`, 'warning');
-          showClockScreen(username, timeStr);
+          showToast('ĐĂNG NHẬP THÀNH CÔNG', `Chào ${displayName.toUpperCase()}! (Lưu điểm danh lỗi: ${err.message})`, 'warning');
+          showClockScreen(displayName, timeStr);
         });
     })
     .catch(err => {
+      console.error(err);
+      if (err.message && err.message.includes('PERMISSION_DENIED')) {
+        alert('CẢNH BÁO FIREBASE:\nQuyền truy cập bị từ chối (PERMISSION_DENIED)!\nBạn cần vào Firebase Console -> Realtime Database -> Rules và đổi .read và .write thành true rồi bấm Publish.');
+      }
       showToast('LỖI KẾT NỐI', 'Không thể kết nối Firebase: ' + err.message, 'error');
     })
     .finally(() => {
@@ -215,9 +248,11 @@ function checkSession() {
     return;
   }
 
-  // Chưa đăng nhập → hiện form
+  // Chưa đăng nhập → hiện form đăng nhập
   const overlay = document.getElementById('login-overlay');
   if (overlay) overlay.style.display = 'flex';
+  const clockScreen = document.getElementById('clock-screen');
+  if (clockScreen) clockScreen.style.display = 'none';
 
   // Điền sẵn tên đăng nhập lần trước
   const lastUser = localStorage.getItem('last_staff_username');
