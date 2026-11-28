@@ -172,12 +172,24 @@ function handleLogout() {
 
 // --- DASHBOARD LOADER ---
 let attendanceListener = null;
+let userListener = null;
 
 function loadDashboard() {
-  // Load users (once)
-  getUsers().then(users => {
+  // Realtime users listener
+  if (userListener) {
+    db.ref('users').off('value', userListener);
+  }
+  userListener = db.ref('users').on('value', snap => {
+    const val = snap.val();
+    let users = [];
+    if (val) {
+      users = Object.entries(val).map(([key, data]) => ({ ...data, _key: key }));
+      users.reverse();
+    }
     const statUsers = document.getElementById('stat-total-users');
     if (statUsers) statUsers.textContent = users.length;
+    const badge = document.getElementById('badge-users-count');
+    if (badge) badge.textContent = `${users.length} tài khoản`;
     renderUsersTable(users);
   });
 
@@ -201,13 +213,13 @@ function loadDashboard() {
 
 // --- RENDER USERS TABLE ---
 function renderUsersTable(users) {
-  const tbody = document.getElementById('users-table-body');
+  const tbody = document.getElementById('user-table-body') || document.getElementById('users-table-body');
   if (!tbody) return;
 
   if (!users || users.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="4" style="text-align:center; color: var(--text-muted); padding: 2rem; font-style: italic;">
+        <td colspan="5" style="text-align:center; color: var(--text-muted); padding: 2rem; font-style: italic;">
           Chưa có tài khoản nào. Hãy tạo tài khoản cho nhân viên!
         </td>
       </tr>
@@ -219,6 +231,7 @@ function renderUsersTable(users) {
     <tr>
       <td style="color: var(--text-muted); font-size: 0.8rem;">${index + 1}</td>
       <td style="font-family: 'Orbitron', sans-serif; font-size: 0.85rem; color: var(--cyan-accent); font-weight: 700;">${escapeHtml(user.username || '')}</td>
+      <td style="font-family: monospace; font-size: 0.85rem; color: #ffd700;">${escapeHtml(user.password || '')}</td>
       <td style="color: var(--text-muted); font-size: 0.8rem;">${escapeHtml(user.createdAt || '')}</td>
       <td>
         <button class="btn-delete-user" onclick="confirmDeleteUser('${escapeHtml(user._key)}', '${escapeHtml(user.username || '')}')"
