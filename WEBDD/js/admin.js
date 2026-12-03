@@ -322,7 +322,7 @@ function handleCreateUser(event) {
 
 // --- RENDER ATTENDANCE TABLE ---
 function renderAttendanceTable(attendances) {
-  const tbody = document.getElementById('attendance-table-body');
+  const tbody = document.getElementById('admin-attendance-tbody') || document.getElementById('attendance-table-body');
   if (!tbody) return;
 
   if (!attendances || attendances.length === 0) {

@@ -1,6 +1,6 @@
 /**
- * DIEMDANH.JS - Màn hình điểm danh chính (Firebase)
- * Hiện form đăng nhập trước → đăng nhập xong mới thấy đồng hồ
+ * DIEMDANH.JS - Giao diện Điểm Danh trực tuyến (Firebase)
+ * Hiện form đăng nhập trước -> đăng nhập thành công hiện giao diện Sidebar trái + Đồng hồ nền xanh
  */
 
 // --- AUDIO FEEDBACK ---
@@ -52,9 +52,9 @@ function showToast(title, message, type = 'success') {
   if (!container) return;
   const toast = document.createElement('div');
   toast.className = `toast ${type === 'error' ? 'toast-error' : type === 'warning' ? 'toast-warning' : ''}`;
-  let icon = type === 'success' ? '✔' : type === 'warning' ? '⚠' : '✕';
+  const icon = type === 'success' ? '✔' : type === 'warning' ? '⚠' : '✕';
   if (type === 'success') cyberAudio.playSuccess(); else cyberAudio.playWarning();
-  toast.innerHTML = `<div class="toast-icon">${icon}</div><div class="toast-content"><div class="toast-title">${title}</div><div class="toast-msg">${message}</div></div>`;
+  toast.innerHTML = `<div class="toast-icon">${icon}</div><div class="toast-content"><div class="toast-title">${escapeHtml(title)}</div><div class="toast-msg">${escapeHtml(message)}</div></div>`;
   container.appendChild(toast);
   setTimeout(() => {
     toast.classList.add('toast-hide');
@@ -70,7 +70,7 @@ function escapeHtml(str) {
 // --- HELPERS ---
 function getTodayDateStr() {
   const now = new Date();
-  return `${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()}`;
+  return `${String(now.getDate()).padStart(2,'0')}-${String(now.getMonth()+1).padStart(2,'0')}-${now.getFullYear()}`;
 }
 
 function getCurrentTimeStr() {
@@ -107,42 +107,179 @@ function startClock() {
 
   function update() {
     const now = new Date();
-    const h = String(now.getHours()).padStart(2,'0');
-    const m = String(now.getMinutes()).padStart(2,'0');
-    const s = String(now.getSeconds()).padStart(2,'0');
-    if (clockEl) clockEl.innerHTML = `${h}<span class="colon">:</span>${m}<span class="colon">:</span>${s}`;
+    const h = String(now.getHours()).padStart(2, '0');
+    const m = String(now.getMinutes()).padStart(2, '0');
+    const s = String(now.getSeconds()).padStart(2, '0');
+    if (clockEl) clockEl.textContent = `${h}:${m}:${s}`;
 
-    const date = String(now.getDate()).padStart(2,'0');
-    const month = String(now.getMonth()+1).padStart(2,'0');
+    const date = String(now.getDate()).padStart(2, '0');
+    const month = String(now.getMonth() + 1).padStart(2, '0');
     const year = now.getFullYear();
-    if (dateEl) dateEl.innerHTML = `<strong>${date}</strong> / <strong>${month}</strong> / <strong>${year}</strong>`;
+    if (dateEl) dateEl.textContent = `${date}-${month}-${year}`;
   }
   update();
   if (!clockInterval) clockInterval = setInterval(update, 1000);
 }
 
-// --- HIỆN MÀN HÌNH ĐỒNG HỒ ---
+// --- HIỆN MÀN HÌNH CHÍNH (SIDEBAR + ĐỒNG HỒ) ---
 function showClockScreen(username, timeStr) {
   const overlay = document.getElementById('login-overlay');
   const clockScreen = document.getElementById('clock-screen');
   if (overlay) overlay.style.display = 'none';
   if (clockScreen) clockScreen.style.display = 'flex';
 
-  // Greeting
-  const greetEl = document.getElementById('user-greeting-text');
-  if (greetEl) greetEl.innerHTML = `Xin chào, <span>${escapeHtml(username.toUpperCase())}</span>!`;
+  const displayUpper = username.toUpperCase();
+  const heroUserEl = document.getElementById('hero-username');
+  if (heroUserEl) heroUserEl.textContent = displayUpper;
 
-  // Thông tin điểm danh
-  const infoEl = document.getElementById('attendance-info');
-  if (infoEl) {
-    if (timeStr) {
-      infoEl.innerHTML = `✔ Đã điểm danh lúc <strong style="color:var(--cyan-accent)">${timeStr}</strong> — ${getTodayDateStr()}`;
-    } else {
-      infoEl.innerHTML = `Đã kết nối hệ thống — ${getTodayDateStr()}`;
-    }
+  const welcomeUserEl = document.getElementById('welcome-username');
+  if (welcomeUserEl) welcomeUserEl.textContent = displayUpper;
+
+  const accUserEl = document.getElementById('account-username');
+  if (accUserEl) accUserEl.textContent = username;
+
+  const welcomeStatusEl = document.getElementById('welcome-status');
+  if (welcomeStatusEl && timeStr) {
+    welcomeStatusEl.textContent = `✔ Đã điểm danh lúc ${timeStr} ngày ${getTodayDateStr()}`;
   }
 
   startClock();
+  loadUserHistory(username);
+  loadUserLeaves(username);
+}
+
+// --- TẢI LỊCH SỬ ĐIỂM DANH CÁ NHÂN ---
+function loadUserHistory(username) {
+  const tbody = document.getElementById('user-history-tbody');
+  const countEl = document.getElementById('user-att-count');
+  if (!tbody) return;
+
+  db.ref('attendances').once('value').then(snap => {
+    const val = snap.val();
+    let list = [];
+    if (val) {
+      const target = username.trim().toLowerCase();
+      list = Object.values(val)
+        .filter(item => (item.username || '').trim().toLowerCase() === target)
+        .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    }
+    if (countEl) countEl.textContent = `${list.length} lượt`;
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color: var(--text-dim);">Chưa có dữ liệu điểm danh.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map((item, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td>${escapeHtml(item.dateStr || '')}</td>
+        <td style="font-weight:700; color:#93c5fd;">${escapeHtml(item.timeStr || '')}</td>
+        <td><span class="badge-tag">ĐÃ ĐIỂM DANH</span></td>
+      </tr>
+    `).join('');
+  }).catch(() => {});
+}
+
+// --- NGHỈ PHÉP ---
+function loadUserLeaves(username) {
+  const box = document.getElementById('leave-list-box');
+  if (!box) return;
+  db.ref('leaves').once('value').then(snap => {
+    const val = snap.val();
+    if (!val) {
+      box.innerHTML = '<span style="color: var(--text-dim);">Chưa có đơn nghỉ phép nào.</span>';
+      return;
+    }
+    const target = username.trim().toLowerCase();
+    const list = Object.values(val)
+      .filter(item => (item.username || '').trim().toLowerCase() === target)
+      .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    if (list.length === 0) {
+      box.innerHTML = '<span style="color: var(--text-dim);">Chưa có đơn nghỉ phép nào.</span>';
+      return;
+    }
+    box.innerHTML = '<div style="font-weight:700; margin-bottom:0.5rem; color:#93c5fd;">Đơn đã gửi:</div>' +
+      list.slice(0, 5).map(l => `<div style="padding:0.35rem 0; border-bottom:1px solid rgba(147,197,253,0.12);">• ${escapeHtml(l.date)} — ${escapeHtml(l.reason)}</div>`).join('');
+  }).catch(() => {});
+}
+
+function handleLeaveSubmit(event) {
+  event.preventDefault();
+  const username = sessionStorage.getItem('staff_logged_in_user');
+  if (!username) return;
+  const dateInput = document.getElementById('leave-date');
+  const reasonInput = document.getElementById('leave-reason');
+  const dateVal = dateInput.value;
+  const reasonVal = reasonInput.value.trim();
+  if (!dateVal || !reasonVal) return;
+
+  db.ref('leaves').push({
+    username: username,
+    date: dateVal,
+    reason: reasonVal,
+    timestamp: Date.now()
+  }).then(() => {
+    showToast('GỬI ĐƠN THÀNH CÔNG', `Đã ghi nhận đơn nghỉ phép ngày ${dateVal}`, 'success');
+    reasonInput.value = '';
+    loadUserLeaves(username);
+  }).catch(err => {
+    showToast('LỖI', 'Không thể gửi đơn: ' + err.message, 'error');
+  });
+}
+
+// --- ĐỔI MẬT KHẨU ---
+function handleChangePassword(event) {
+  event.preventDefault();
+  const loggedUsername = sessionStorage.getItem('staff_logged_in_user');
+  if (!loggedUsername) return;
+  if (loggedUsername.toLowerCase() === 'admin') {
+    showToast('THÔNG BÁO', 'Tài khoản Admin quản trị mặc định không đổi tại đây.', 'warning');
+    return;
+  }
+
+  const currInput = document.getElementById('curr-password');
+  const newInput = document.getElementById('new-pass');
+  const confirmInput = document.getElementById('confirm-pass');
+  const currPass = currInput.value.trim();
+  const newPass = newInput.value.trim();
+  const confirmPass = confirmInput.value.trim();
+
+  if (!currPass || !newPass || !confirmPass) {
+    showToast('THIẾU THÔNG TIN', 'Vui lòng nhập đầy đủ các ô mật khẩu!', 'warning');
+    return;
+  }
+  if (newPass !== confirmPass) {
+    showToast('KHÔNG KHỚP', 'Mật khẩu mới và xác nhận mật khẩu không trùng nhau!', 'error');
+    confirmInput.focus();
+    return;
+  }
+  if (newPass.length < 3) {
+    showToast('QUÁ NGẮN', 'Mật khẩu mới phải từ 3 ký tự trở lên!', 'warning');
+    newInput.focus();
+    return;
+  }
+
+  getUserByUsername(loggedUsername).then(user => {
+    if (!user) {
+      showToast('LỖI', 'Không tìm thấy tài khoản!', 'error');
+      return;
+    }
+    if (String(user.password).trim() !== currPass) {
+      showToast('SAI MẬT KHẨU', 'Mật khẩu hiện tại không đúng!', 'error');
+      currInput.value = ''; currInput.focus();
+      return;
+    }
+    db.ref('users/' + user._key).update({
+      password: newPass,
+      hasChangedPassword: true
+    }).then(() => {
+      showToast('THÀNH CÔNG', 'Đã đổi mật khẩu thành công!', 'success');
+      currInput.value = '';
+      newInput.value = '';
+      confirmInput.value = '';
+    }).catch(err => {
+      showToast('LỖI', 'Không thể đổi mật khẩu: ' + err.message, 'error');
+    });
+  });
 }
 
 // --- XỬ LÝ ĐĂNG NHẬP ---
@@ -166,13 +303,12 @@ function handleStaffLogin(event) {
     sessionStorage.setItem('staff_logged_in_user', 'admin');
     localStorage.setItem('last_staff_username', 'admin');
     const timeStr = getCurrentTimeStr();
-    const record = {
+    saveAttendanceRecord({
       username: 'admin',
       dateStr: getTodayDateStr(),
       timeStr: timeStr,
       timestamp: Date.now()
-    };
-    saveAttendanceRecord(record).catch(() => {});
+    }).catch(() => {});
     showToast('ĐĂNG NHẬP THÀNH CÔNG', `Chào Quản trị viên! Đã ghi nhận lúc ${timeStr}`, 'success');
     showClockScreen('ADMIN', timeStr);
     return;
@@ -183,7 +319,7 @@ function handleStaffLogin(event) {
   getUserByUsername(username)
     .then(user => {
       if (!user) {
-        showToast('TÀI KHOẢN KHÔNG TỒN TẠI', 'Tài khoản "' + username + '" chưa được tạo! Hãy dùng trang Admin để tạo tài khoản trước.', 'error');
+        showToast('TÀI KHOẢN KHÔNG TỒN TẠI', `Tài khoản "${username}" chưa được tạo! Hãy dùng trang Admin để tạo tài khoản trước.`, 'error');
         passwordInput.value = ''; passwordInput.focus();
         return;
       }
@@ -194,14 +330,11 @@ function handleStaffLogin(event) {
         return;
       }
 
-      // Đăng nhập thành công
       const displayName = user.username || username;
       sessionStorage.setItem('staff_logged_in_user', displayName);
       localStorage.setItem('last_staff_username', displayName);
 
       const timeStr = getCurrentTimeStr();
-
-      // Ghi điểm danh lên Firebase
       const record = {
         username: displayName,
         dateStr: getTodayDateStr(),
@@ -231,6 +364,42 @@ function handleStaffLogin(event) {
     });
 }
 
+// --- SIDEBAR NAVIGATION ---
+function setupSidebarNav() {
+  const navButtons = document.querySelectorAll('.sidebar-item[data-view]');
+  const views = document.querySelectorAll('.stage-view');
+  const sidebar = document.getElementById('app-sidebar');
+  const backdrop = document.getElementById('sidebar-backdrop');
+  const mobileBtn = document.getElementById('mobile-menu-btn');
+
+  function closeMobileMenu() {
+    if (sidebar) sidebar.classList.remove('open');
+    if (backdrop) backdrop.classList.remove('open');
+  }
+
+  navButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.view;
+      navButtons.forEach(b => b.classList.remove('active'));
+      views.forEach(v => v.classList.remove('active'));
+
+      btn.classList.add('active');
+      const targetView = document.getElementById(targetId);
+      if (targetView) targetView.classList.add('active');
+
+      closeMobileMenu();
+    });
+  });
+
+  if (mobileBtn && sidebar && backdrop) {
+    mobileBtn.addEventListener('click', () => {
+      sidebar.classList.toggle('open');
+      backdrop.classList.toggle('open');
+    });
+    backdrop.addEventListener('click', closeMobileMenu);
+  }
+}
+
 // --- ĐĂNG XUẤT ---
 function handleLogout() {
   if (confirm('Bạn có muốn đăng xuất không?')) {
@@ -243,18 +412,15 @@ function handleLogout() {
 function checkSession() {
   const loggedUser = sessionStorage.getItem('staff_logged_in_user');
   if (loggedUser) {
-    // Đã đăng nhập → hiện đồng hồ luôn
     showClockScreen(loggedUser, null);
     return;
   }
 
-  // Chưa đăng nhập → hiện form đăng nhập
   const overlay = document.getElementById('login-overlay');
   if (overlay) overlay.style.display = 'flex';
   const clockScreen = document.getElementById('clock-screen');
   if (clockScreen) clockScreen.style.display = 'none';
 
-  // Điền sẵn tên đăng nhập lần trước
   const lastUser = localStorage.getItem('last_staff_username');
   const userInput = document.getElementById('staff-username');
   if (lastUser && userInput && !userInput.value) {
@@ -266,13 +432,19 @@ function checkSession() {
 
 // --- INIT ---
 document.addEventListener('DOMContentLoaded', () => {
-  // Login form
+  setupSidebarNav();
+
   const loginForm = document.getElementById('staff-login-form');
   if (loginForm) loginForm.addEventListener('submit', handleStaffLogin);
 
-  // Logout button
   const logoutBtn = document.getElementById('btn-logout');
   if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
+
+  const changePassForm = document.getElementById('change-password-form');
+  if (changePassForm) changePassForm.addEventListener('submit', handleChangePassword);
+
+  const leaveForm = document.getElementById('leave-request-form');
+  if (leaveForm) leaveForm.addEventListener('submit', handleLeaveSubmit);
 
   checkSession();
 });

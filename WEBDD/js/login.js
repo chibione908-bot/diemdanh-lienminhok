@@ -95,12 +95,18 @@ function showToast(title, message, type = 'success') {
 // --- FIREBASE DATA ACCESSORS ---
 
 function getUserByUsername(username) {
-  return db.ref('users').orderByChild('username').equalTo(username).once('value')
+  return db.ref('users').once('value')
     .then(snap => {
       const val = snap.val();
       if (!val) return null;
-      const key = Object.keys(val)[0];
-      return { ...val[key], _key: key };
+      const cleanUser = (username || '').trim().toLowerCase();
+      for (const key in val) {
+        const u = val[key];
+        if ((u.username || '').trim().toLowerCase() === cleanUser) {
+          return { ...u, _key: key };
+        }
+      }
+      return null;
     });
 }
 
