@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TRANG QUẢN TRỊ - ADMIN PANEL</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2300D9FF'><rect x='3' y='11' width='18' height='11' rx='2' ry='2'/><path d='M7 11V7a5 5 0 0 1 10 0v4'/></svg>">
+</head>
+<body class="admin-scroll-page">
+  <!-- Minimalist Cyber City Canvas Background -->
+  <canvas id="cyber-canvas"></canvas>
+
+  <!-- ADMIN LOGIN MODAL -->
+  <div id="admin-login-modal" class="admin-modal-overlay">
+    <div class="admin-modal-box">
+      <div style="text-align: center; margin-bottom: 1.5rem;">
+        <div style="width: 52px; height: 52px; border-radius: 50%; background: rgba(0, 140, 255, 0.15); border: 1.5px solid var(--cyan-accent); display: flex; align-items: center; justify-content: center; margin: 0 auto 0.8rem; color: var(--cyan-accent); box-shadow: 0 0 15px rgba(0, 217, 255, 0.4);">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </div>
+        <h2 style="font-size: 1.3rem; font-weight: 800; letter-spacing: 1px;">XÁC THỰC ADMIN</h2>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.4rem;">Đăng nhập quyền quản trị viên</p>
+      </div>
+
+      <form id="admin-login-form" style="display: flex; flex-direction: column; gap: 1rem;">
+        <div class="admin-form-group">
+          <label class="admin-label">Tên đăng nhập</label>
+          <input type="text" id="admin-username" class="admin-input" placeholder="Nhập tên đăng nhập..." required autocomplete="username">
+        </div>
+        <div class="admin-form-group">
+          <label class="admin-label">Mật khẩu</label>
+          <input type="password" id="admin-password" class="admin-input" placeholder="Nhập mật khẩu..." required autocomplete="current-password">
+        </div>
+        <button type="submit" class="attendance-btn" style="width: 100%; border-radius: 8px; margin-top: 0.5rem;">
+          ĐĂNG NHẬP
+        </button>
+        <div style="text-align: center; margin-top: 0.6rem;">
+          <a href="diemdanh.html" style="font-family: 'Orbitron', sans-serif; font-size: 0.82rem; font-weight: 700; color: var(--cyan-accent); text-decoration: none;">
+            &larr; Quay lại trang điểm danh
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADMIN MAIN PANEL (Hiển thị sau khi đăng nhập) -->
+  <div class="viewport-wrapper admin-scroll-page" id="admin-main-panel" style="display: none; padding-bottom: 3rem;">
+    <!-- Top Bar -->
+    <header class="top-bar" style="margin-bottom: 2rem;">
+      <div class="brand-minimal">
+        <span class="brand-dot"></span>
+        <span class="brand-text-mini">LIÊN MINH OK</span>
+      </div>
+
+      <div style="display: flex; gap: 0.8rem; align-items: center;">
+        <a href="login.html" class="admin-corner-link" style="color: var(--cyan-accent);" title="Đến trang đăng nhập nhân viên">
+          Login Nhân viên
+        </a>
+        <a href="diemdanh.html" class="admin-corner-link">
+          &larr; Về trang điểm danh
+        </a>
+        <button id="btn-admin-logout" class="admin-corner-link btn-danger" style="cursor: pointer;">
+          ĐĂNG XUẤT
+        </button>
+      </div>
+    </header>
+
+    <div class="admin-container">
+      <!-- Overview Stats -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.2rem; margin-bottom: 2rem;">
+        <div class="admin-card" style="margin-bottom: 0; padding: 1.4rem;">
+          <div class="admin-label">Tổng tài khoản đã tạo</div>
+          <div style="font-family: 'Orbitron', sans-serif; font-size: 2.2rem; color: var(--cyan-accent); font-weight: 800;" id="stat-total-users">0</div>
+        </div>
+        <div class="admin-card" style="margin-bottom: 0; padding: 1.4rem;">
+          <div class="admin-label">Tổng lượt điểm danh</div>
+          <div style="font-family: 'Orbitron', sans-serif; font-size: 2.2rem; color: var(--blue-primary); font-weight: 800;" id="stat-total-attendance">0</div>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="admin-tabs">
+        <button class="admin-tab-btn active" data-tab="tab-accounts">
+          👥 QUẢN LÝ TÀI KHOẢN
+        </button>
+        <button class="admin-tab-btn" data-tab="tab-attendances">
+          📋 LỊCH SỬ ĐIỂM DANH
+        </button>
+      </div>
+
+      <!-- Tab 1: Quản lý tài khoản (Form CHỈ GỒM Tên đăng nhập và Mật khẩu) -->
+      <div id="tab-accounts" class="tab-content-panel active">
+        <!-- Form tạo tài khoản mới: CHỈ GỒM Tên đăng nhập và Mật khẩu -->
+        <div class="admin-card">
+          <div class="admin-card-header">
+            <h3 class="admin-card-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="8.5" cy="7" r="4"></circle>
+                <line x1="20" y1="8" x2="20" y2="14"></line>
+                <line x1="23" y1="11" x2="17" y2="11"></line>
+              </svg>
+              TẠO TÀI KHOẢN MỚI
+            </h3>
+          </div>
+          <form id="create-user-form">
+            <div class="admin-form-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
+              <div class="admin-form-group">
+                <label class="admin-label" for="new-username">Tên đăng nhập *</label>
+                <input 
+                  type="text" 
+                  id="new-username" 
+                  class="admin-input" 
+                  placeholder="Nhập tên đăng nhập (Ví dụ: sinhvien01)..." 
+                  required
+                  autocomplete="off"
+                >
+              </div>
+              <div class="admin-form-group">
+                <label class="admin-label" for="new-password">Mật khẩu *</label>
+                <input 
+                  type="text" 
+                  id="new-password" 
+                  class="admin-input" 
+                  placeholder="Nhập mật khẩu..." 
+                  required
+                  autocomplete="off"
+                >
+              </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; margin-top: 1rem;">
+              <button type="submit" class="attendance-btn" style="border-radius: 8px;">
+                + TẠO TÀI KHOẢN
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Bảng danh sách tài khoản đã tạo -->
+        <div class="admin-card">
+          <div class="admin-card-header">
+            <h3 class="admin-card-title">DANH SÁCH TÀI KHOẢN ĐÃ TẠO</h3>
+            <span class="badge-tag" id="badge-users-count">0 tài khoản</span>
+          </div>
+          <div style="overflow-x: auto;">
+            <table class="minimal-table">
+              <thead>
+                <tr>
+                  <th style="width: 60px;">STT</th>
+                  <th>TÊN ĐĂNG NHẬP</th>
+                  <th>MẬT KHẨU</th>
+                  <th>NGÀY TẠO</th>
+                  <th style="width: 100px;">THAO TÁC</th>
+                </tr>
+              </thead>
+              <tbody id="user-table-body">
+                <!-- Rendered by js/admin.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Lịch sử điểm danh -->
+      <div id="tab-attendances" class="tab-content-panel">
+        <div class="admin-card">
+          <div class="admin-card-header">
+            <h3 class="admin-card-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="9 11 12 14 22 4"></polyline>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+              </svg>
+              LỊCH SỬ ĐIỂM DANH TOÀN HỆ THỐNG
+            </h3>
+            <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+              <button id="btn-export-csv" class="admin-corner-link btn-secondary" style="cursor: pointer;">
+                Xuất CSV (Excel)
+              </button>
+              <button id="btn-reset-attendance" class="admin-corner-link btn-danger" style="cursor: pointer;">
+                Reset Điểm Danh
+              </button>
+            </div>
+          </div>
+          <div style="overflow-x: auto;">
+            <table class="minimal-table">
+              <thead>
+                <tr>
+                  <th style="width: 60px;">STT</th>
+                  <th>TÀI KHOẢN</th>
+                  <th>NGÀY</th>
+                  <th>GIỜ VÀO</th>
+                  <th>TRẠNG THÁI</th>
+                </tr>
+              </thead>
+              <tbody id="admin-attendance-tbody">
+                <!-- Rendered by js/admin.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container"></div>
+
+  <!-- Scripts -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/background.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

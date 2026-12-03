@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ĐĂNG NHẬP ĐIỂM DANH & ĐỔI MẬT KHẨU</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2300D9FF'><path d='M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4'/><polyline points='10 17 15 12 10 7'/><line x1='15' y1='12' x2='3' y2='12'/></svg>">
+</head>
+<body class="admin-scroll-page">
+  <!-- Minimalist Cyber City Canvas Background -->
+  <canvas id="cyber-canvas"></canvas>
+
+  <div class="viewport-wrapper admin-scroll-page" style="padding-bottom: 3rem;">
+    <!-- Top Bar -->
+    <header class="top-bar" style="margin-bottom: 2rem;">
+      <a href="diemdanh.html" class="brand-minimal">
+        <span class="brand-dot"></span>
+        <span class="brand-text-mini">LIÊN MINH OK</span>
+      </a>
+
+      <div style="display: flex; gap: 0.8rem; align-items: center;">
+        <a href="diemdanh.html" class="admin-corner-link">
+          &larr; Màn hình điểm danh
+        </a>
+        <a href="admin.html" class="admin-corner-link" style="color: var(--cyan-accent);">
+          Admin Panel
+        </a>
+      </div>
+    </header>
+
+    <div class="admin-container" style="max-width: 520px; margin: auto;">
+      <!-- FORM 1: ĐĂNG NHẬP NHÂN VIÊN (Hiển thị khi chưa đăng nhập) -->
+      <div id="staff-login-box" class="admin-card" style="padding: 2.2rem; box-shadow: 0 15px 40px rgba(0,0,0,0.6), 0 0 30px rgba(0,140,255,0.25);">
+        <div style="text-align: center; margin-bottom: 1.8rem;">
+          <div style="width: 54px; height: 54px; border-radius: 50%; background: rgba(0, 140, 255, 0.15); border: 1.5px solid var(--cyan-accent); display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; color: var(--cyan-accent); box-shadow: 0 0 15px rgba(0, 217, 255, 0.4);">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </div>
+          <h2 style="font-family: 'Orbitron', sans-serif; font-size: 1.35rem; font-weight: 800; letter-spacing: 2px;">ĐĂNG NHẬP ĐIỂM DANH</h2>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.4rem;">Nhập tài khoản nhân viên do Quản trị viên cấp</p>
+        </div>
+
+        <form id="staff-login-form" style="display: flex; flex-direction: column; gap: 1.2rem;">
+          <div class="admin-form-group">
+            <label class="admin-label" for="staff-username">Tên đăng nhập *</label>
+            <input 
+              type="text" 
+              id="staff-username" 
+              class="admin-input" 
+              placeholder="Nhập tên đăng nhập của bạn..." 
+              required 
+              autocomplete="username"
+              autofocus
+            >
+          </div>
+
+          <div class="admin-form-group">
+            <label class="admin-label" for="staff-password">Mật khẩu *</label>
+            <input 
+              type="password" 
+              id="staff-password" 
+              class="admin-input" 
+              placeholder="Nhập mật khẩu..." 
+              required 
+              autocomplete="current-password"
+            >
+          </div>
+
+          <button type="submit" class="attendance-btn" style="width: 100%; border-radius: 8px; margin-top: 0.5rem; padding: 0.95rem;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            ĐĂNG NHẬP &amp; ĐIỂM DANH
+          </button>
+        </form>
+      </div>
+
+      <!-- FORM 2: BẢNG ĐIỀU KHIỂN NHÂN VIÊN (Hiển thị sau khi đăng nhập thành công) -->
+      <div id="staff-dashboard-box" class="admin-card" style="display: none; padding: 2.2rem; box-shadow: 0 15px 40px rgba(0,0,0,0.6), 0 0 30px rgba(0,217,255,0.3);">
+        <div style="text-align: center; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-subtle);">
+          <div style="width: 60px; height: 60px; border-radius: 50%; background: rgba(0, 217, 255, 0.15); border: 2px solid var(--cyan-accent); display: flex; align-items: center; justify-content: center; margin: 0 auto 0.8rem; color: var(--cyan-accent); box-shadow: 0 0 20px rgba(0, 217, 255, 0.5);">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </div>
+          <span style="font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase;">TÀI KHOẢN ĐANG ĐĂNG NHẬP</span>
+          <h2 id="staff-display-name" style="font-family: 'Orbitron', sans-serif; font-size: 1.4rem; font-weight: 800; letter-spacing: 2px; color: var(--cyan-accent); margin-top: 0.2rem;">
+            USER
+          </h2>
+        </div>
+
+        <!-- Trạng thái điểm danh hôm nay -->
+        <div id="attendance-status-card" style="background: rgba(6, 20, 38, 0.85); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 1.2rem; margin-bottom: 1.8rem; text-align: center;">
+          <div style="font-size: 0.82rem; font-family: var(--font-mono); color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px;">TRẠNG THÁI HÔM NAY</div>
+          <div id="attendance-status-text" style="font-family: 'Orbitron', sans-serif; font-size: 1.1rem; font-weight: 800; color: #05ffa1; margin: 0.4rem 0; text-shadow: 0 0 10px rgba(5, 255, 161, 0.5);">
+            ✓ ĐÃ ĐIỂM DANH THÀNH CÔNG
+          </div>
+          <div id="attendance-time-text" style="font-family: var(--font-mono); font-size: 0.95rem; color: var(--text-white);">
+            Giờ vào: 00:00:00
+          </div>
+        </div>
+
+        <!-- Nút bấm tuỳ chọn mở form đổi mật khẩu (Ẩn form mặc định) -->
+        <button type="button" id="btn-toggle-change-pass" class="admin-corner-link btn-secondary" style="width: 100%; justify-content: center; padding: 0.75rem; margin-bottom: 1.2rem; cursor: pointer; border-radius: 6px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          ĐỔI MẬT KHẨU TÀI KHOẢN
+        </button>
+
+        <!-- CHỨC NĂNG ĐỔI MẬT KHẨU (MẶC ĐỊNH ẨN, CHỈ HIỆN KHI NGƯỜI DÙNG BẤM) -->
+        <div id="change-password-card" class="admin-card" style="display: none; background: rgba(4, 15, 30, 0.85); border: 1px solid rgba(0, 217, 255, 0.35); padding: 1.4rem; margin-bottom: 1.5rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+            <h3 style="font-family: 'Orbitron', sans-serif; font-size: 0.95rem; font-weight: 800; letter-spacing: 1.5px; color: var(--cyan-accent); display: flex; align-items: center; gap: 0.5rem;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              ĐỔI MẬT KHẨU MỚI
+            </h3>
+            <button type="button" id="btn-cancel-change-pass" style="background: none; border: none; color: var(--text-dim); font-size: 1.3rem; cursor: pointer; padding: 0 4px;" title="Đóng">&times;</button>
+          </div>
+
+          <form id="change-password-form" style="display: flex; flex-direction: column; gap: 0.9rem;">
+            <div class="admin-form-group">
+              <label class="admin-label" for="curr-password" style="font-size: 0.75rem;">Mật khẩu hiện tại *</label>
+              <input type="password" id="curr-password" class="admin-input" placeholder="Nhập mật khẩu đang dùng..." required>
+            </div>
+
+            <div class="admin-form-group">
+              <label class="admin-label" for="new-pass" style="font-size: 0.75rem;">Mật khẩu mới *</label>
+              <input type="password" id="new-pass" class="admin-input" placeholder="Nhập mật khẩu mới..." required>
+            </div>
+
+            <div class="admin-form-group">
+              <label class="admin-label" for="confirm-pass" style="font-size: 0.75rem;">Xác nhận mật khẩu mới *</label>
+              <input type="password" id="confirm-pass" class="admin-input" placeholder="Nhập lại mật khẩu mới..." required>
+            </div>
+
+            <button type="submit" class="attendance-btn" style="width: 100%; border-radius: 6px; padding: 0.75rem; font-size: 0.85rem; margin-top: 0.4rem;">
+              XÁC NHẬN LƯU MẬT KHẨU
+            </button>
+          </form>
+        </div>
+
+        <!-- Các nút thao tác -->
+        <div style="display: flex; gap: 0.8rem; justify-content: space-between;">
+          <a href="diemdanh.html" class="admin-corner-link" style="flex: 1; justify-content: center; padding: 0.75rem;">
+            &larr; Về màn hình chính
+          </a>
+          <button id="btn-staff-logout" class="admin-corner-link btn-danger" style="flex: 1; justify-content: center; padding: 0.75rem; cursor: pointer;">
+            ĐĂNG XUẤT
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container"></div>
+
+  <!-- Scripts -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/background.js"></script>
+  <script src="js/login.js"></script>
+</body>
+</html>
